@@ -216,6 +216,63 @@ public class SquareMapConnection extends MapConnection {
                     areaMarkers.add(new AreaMarker(marker.tooltip, 0, 0, 0, Arrays.stream(marker.points).flatMap(Arrays::stream).toArray(Int3[][]::new),
                             new Color(marker.color, 1f), new Color(marker.fillColor, marker.opacity), currentDimension + markerLayer.id + marker.tooltip + Arrays.deepHashCode(marker.points), new MarkerLayer(markerLayer.id, markerLayer.name)));
                 }
+                else if (Objects.equals(marker.type, "rectangle")
+                        && serverEntry.includeAreaMarkerLayer(markerLayer.id)
+                        && serverEntry.includeAreaMarker(marker.tooltip)) {
+
+                    List<Int3> allPoints = new ArrayList<>();
+
+                    for (Int3[][] polygon : marker.points) {
+                        for (Int3[] ring : polygon) {
+                            Collections.addAll(allPoints, ring);
+                        }
+                    }
+
+                    if (allPoints.size() < 2) {
+                        return;
+                    }
+
+                    int minX = Integer.MAX_VALUE;
+                    int maxX = Integer.MIN_VALUE;
+                    int minZ = Integer.MAX_VALUE;
+                    int maxZ = Integer.MIN_VALUE;
+
+                    for (Int3 point : allPoints) {
+                        minX = Math.min(minX, point.x);
+                        maxX = Math.max(maxX, point.x);
+                        minZ = Math.min(minZ, point.z);
+                        maxZ = Math.max(maxZ, point.z);
+                    }
+
+                    int y = allPoints.get(0).y;
+
+                    Int3 p1 = new Int3(minX, y, minZ);
+                    Int3 p2 = new Int3(maxX, y, minZ);
+                    Int3 p3 = new Int3(maxX, y, maxZ);
+                    Int3 p4 = new Int3(minX, y, maxZ);
+
+                    Int3[][] polygons = new Int3[][]{{p1, p2, p3, p4}};
+
+                    int centerX = (minX + maxX) / 2;
+                    int centerZ = (minZ + maxZ) / 2;
+
+                    areaMarkers.add(
+                            new AreaMarker(
+                                    marker.tooltip,
+                                    centerX,
+                                    y,
+                                    centerZ,
+                                    polygons,
+                                    new Color(marker.color, 1f),
+                                    new Color(marker.fillColor, marker.opacity),
+                                    currentDimension
+                                            + markerLayer.id
+                                            + marker.tooltip
+                                            + Arrays.deepHashCode(polygons),
+                                    new MarkerLayer(markerLayer.id, markerLayer.name)
+                            )
+                    );
+                }
             }
         }
         ClientMapHandler.getInstance().handleMarkerWaypoints(positions);
